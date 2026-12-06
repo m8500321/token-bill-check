@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>按量账单核对器</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f7f4e9;
+      --ink: #202e29;
+      --muted: #4d6057;
+      --rule: #c6cfc3;
+      --focus: #166a50;
+      --error: #a33225;
+      --receipt: #173a30;
+      --white: #fffaf0;
+      font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: radial-gradient(ellipse at right top, #e4ebdf, transparent 65%), var(--paper);
+      line-height: 1.62;
+    }
+    main { width: min(100% - 2rem, 64rem); margin: 0 auto; padding: clamp(2rem, 6vw, 4.5rem) 0 3rem; }
+    header { border-top: .27rem solid var(--receipt); padding: 1.45rem 0 1.45rem; }
+    h1, h2, p { margin: 0; }
+    h1 {
+      font: 700 clamp(2rem, 6vw, 3.25rem)/1.2 "Songti SC", "SimSun", serif;
+      letter-spacing: -.045em;
+      margin-bottom: .65rem;
+    }
+    header p, .fine-print { color: var(--muted); }
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(15rem, .49fr); gap: 1.25rem; align-items: start; }
+    .editor { background: #fffdf5; border: 1px solid var(--rule); border-radius: .75rem; min-width: 0; }
+    .editor-head { display: flex; gap: .75rem; align-items: center; justify-content: space-between; padding: 1.1rem 1.05rem .8rem; }
+    h2 { font-size: 1.05rem; }
+    button {
+      font: inherit;
+      font-size: .84rem;
+      color: #1f503c;
+      background: #e9f0e7;
+      border: 1px solid #afc3b3;
+      border-radius: .4rem;
+      padding: .37rem .68rem;
+      cursor: pointer;
+    }
+    button:hover { background: #dceadc; }
+    button:focus-visible, a:focus-visible, input:focus-visible { outline: .15rem solid var(--focus); outline-offset: .12rem; }
+    .ledger-line {
+      display: grid;
+      grid-template-columns: minmax(4.25rem, .83fr) minmax(4.65rem, 1fr) minmax(5rem, 1fr) minmax(5.15rem, .8fr);
+      gap: .65rem;
+      align-items: start;
+      border-top: 1px solid var(--rule);
+      padding: .72rem 1.05rem;
+    }
+    .ledger-head { padding-block: .55rem; background: #eef0e6; color: var(--muted); font-size: .75rem; }
+    .ledger-head > :last-child, .line-amount { text-align: right; }
+    .line-name, .line-amount { padding-top: .42rem; font-size: .87rem; }
+    .line-name { font-weight: 700; }
+    .line-amount { overflow-wrap: anywhere; }
+    input, .line-amount, #total { font-family: Consolas, "SF Mono", monospace; font-variant-numeric: tabular-nums; }
+    input {
+      display: block;
+      width: 100%;
+      padding: .44rem .47rem;
+      color: inherit;
+      background: #fffdfa;
+      border: 1px solid #9caa9e;
+      border-radius: .3rem;
+      font-size: 1rem;
+    }
+    input[aria-invalid="true"] { border-color: var(--error); }
+    .field-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      white-space: nowrap;
+      clip-path: inset(50%);
+    }
+    .error { display: block; margin-top: .3rem; color: var(--error); font-size: .76rem; line-height: 1.4; }
+    .error:empty { display: none; }
+    .receipt { padding: 1.22rem 1.15rem; color: var(--white); background: var(--receipt); border-radius: .75rem; }
+    .receipt h2 { color: #d7e9d6; }
+    #total { display: block; font-size: clamp(1.55rem, 4vw, 2.25rem); font-weight: 700; letter-spacing: -.04em; overflow-wrap: anywhere; }
+    #total-hint { min-height: 1.6em; font-size: .81rem; color: #e6efe1; }
+    .receipt .formula { border-top: 1px dashed #719589; padding-top: .78rem; margin-top: .82rem; font-size: .82rem; }
+    .fine-print { margin-top: 1.05rem; font-size: .78rem; }
+    .fine-print a { color: #1d5d44; text-underline-offset: .18em; }
+    noscript { display: block; margin-top: 1rem; color: var(--error); }
+    @media (max-width: 47rem) { .layout { grid-template-columns: 1fr; } }
+    @media (max-width: 30rem) {
+      .ledger-head { display: none; }
+      .ledger-line { grid-template-columns: 1fr 1fr; gap: .3rem .6rem; padding-block: .65rem; }
+      .line-name, .line-amount { padding-top: 0; }
+      .line-amount { grid-column: 2; grid-row: 1; }
+      .field-label { position: static; width: auto; height: auto; display: block; clip-path: none; color: var(--muted); font-size: .75rem; }
+      .mobile-hide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>按量账单核对器</h1>
+      <p>填入一笔请求的四类 Token 用量与单价，核对分项费用和合计。计算在本机完成。</p>
+    </header>
+    <div class="layout">
+      <section class="editor" aria-labelledby="usage-heading">
+        <div class="editor-head">
+          <h2 id="usage-heading">请求用量与单价</h2>
+          <button id="reset" type="button">恢复算例</button>
+        </div>
+        <div class="ledger-line ledger-head" aria-hidden="true">
+          <span>费用项目</span><span>Token 数</span><span>USD / 百万 Token</span><span>小计</span>
+        </div>
+        <div id="rows"></div>
+      </section>
+      <section class="receipt" aria-labelledby="total-heading">
+        <h2 id="total-heading">费用合计 · USD</h2>
+        <div role="status" aria-live="polite" aria-atomic="true">
+          <output id="total">—</output>
+          <p id="total-hint"></p>
+        </div>
+        <p class="formula">每项按 Token 数乘每百万 Token 单价，再除以一百万。各项分别向上取整到 0.000001 美元后相加。</p>
+      </section>
+    </div>
+    <p class="fine-print">默认算例使用 Sonnet 5.5 单价（2026 年 12 月 6 日）；Token 数为示例。核对其他账单时，请填对应模型和时点的费率。<a href="https://cchello.com/pricing" target="_blank" rel="noopener noreferrer">CChello 费率来源</a></p>
+    <noscript>打开浏览器的 JavaScript 后即可离线计算。</noscript>
+    <template id="row-template">
+      <div class="ledger-line">
+        <span class="line-name"></span>
+        <div>
+          <label class="field-label token-label"><span class="mobile-hide"></span>Token 数</label>
+          <input class="token-input" inputmode="numeric" autocomplete="off" spellcheck="false">
+          <span class="error token-error"></span>
+        </div>
+        <div>
+          <label class="field-label price-label"><span class="mobile-hide"></span>USD / 百万 Token</label>
+          <input class="price-input" inputmode="decimal" autocomplete="off" spellcheck="false">
+          <span class="error price-error"></span>
+        </div>
+        <span class="line-amount">—</span>
+      </div>
+    </template>
+  </main>
+  <script>
+    "use strict";
+
+    const microsPerDollar = 1000000n;
+    const example = [
+      { name: "普通输入", tokens: "1842", price: "1.00" },
+      { name: "模型输出", tokens: "536", price: "5.00" },
+      { name: "缓存读取", tokens: "20000", price: "0.05" },
+      { name: "缓存写入", tokens: "0", price: "1.25" },
+    ];
+
+    function parseTokens(value) {
+      const trimmed = value.trim();
+      return /^\d+$/.test(trimmed) ? BigInt(trimmed) : null;
+    }
+
+    function parseRateMicro(value) {
+      const trimmed = value.trim();
+      if (!/^(?:\d+(?:\.\d{0,6})?|\.\d{1,6})$/.test(trimmed)) return null;
+      const [whole, fraction = ""] = trimmed.split(".");
+      return BigInt(whole || "0") * microsPerDollar + BigInt(fraction.padEnd(6, "0"));
+    }
+
+    function costMicro(tokens, rateMicro) {
+      return (tokens * rateMicro + microsPerDollar - 1n) / microsPerDollar;
+    }
+
+    function formatUsd(micro) {
+      const whole = (micro / microsPerDollar).toLocaleString("en-US");
+      const fraction = (micro % microsPerDollar).toString().padStart(6, "0");
+      return "$" + whole + "." + fraction;
+    }
+
+    const rowsContainer = document.getElementById("rows");
+    const rowTemplate = document.getElementById("row-template");
+    const total = document.getElementById("total");
+    const totalHint = document.getElementById("total-hint");
+
+    function bindField(row, category, id, name) {
+      const label = row.querySelector("." + category + "-label");
+      const input = row.querySelector("." + category + "-input");
+      const error = row.querySelector("." + category + "-error");
+      label.htmlFor = id;
+      label.firstElementChild.textContent = name + " ";
+      input.id = id;
+      error.id = id + "-error";
+      input.setAttribute("aria-describedby", error.id);
+      return { input, error };
+    }
+
+    const rows = example.map(({ name }, index) => {
+      const row = rowTemplate.content.firstElementChild.cloneNode(true);
+      row.querySelector(".line-name").textContent = name;
+      const tokens = bindField(row, "token", "tokens-" + index, name);
+      const rate = bindField(row, "price", "rate-" + index, name);
+      const amount = row.querySelector(".line-amount");
+      rowsContainer.append(row);
+      return { tokens, rate, amount };
+    });
+
+    function readField(field, parse, guidance) {
+      const value = parse(field.input.value);
+      field.input.setAttribute("aria-invalid", String(value === null));
+      field.error.textContent = value === null ? guidance : "";
+      return value;
+    }
+
+    function update() {
+      let sum = 0n;
+      let hasErrors = false;
+      for (const row of rows) {
+        const tokens = readField(row.tokens, parseTokens, "请输入非负整数");
+        const rate = readField(row.rate, parseRateMicro, "请输入非负金额，最多 6 位小数");
+        if (tokens === null || rate === null) {
+          hasErrors = true;
+          row.amount.textContent = "—";
+          continue;
+        }
+        const amount = costMicro(tokens, rate);
+        row.amount.textContent = formatUsd(amount);
+        sum += amount;
+      }
+      total.textContent = hasErrors ? "—" : formatUsd(sum);
+      totalHint.textContent = hasErrors ? "请先修正标出的输入。" : sum.toLocaleString("en-US") + " micro-USD";
+    }
+
+    function resetExample() {
+      rows.forEach((row, index) => {
+        row.tokens.input.value = example[index].tokens;
+        row.rate.input.value = example[index].price;
+      });
+      update();
+    }
+
+    rowsContainer.addEventListener("input", update);
+    document.getElementById("reset").addEventListener("click", resetExample);
+    resetExample();
+  </script>
+</body>
+</html>
