@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="在本机拆分 OpenAI Responses、Chat Completions 与 Anthropic Messages 的 Token 用量，核对缓存命中率与四项计数。">
+  <title>Token 用量口径核对台 · 桌面任务手册</title>
+
+  <style>
+:root {
+  color-scheme: light;
+  --paper: #f7f7f1;
+  --white: #fffefa;
+  --ink: #172721;
+  --muted: #54635a;
+  --rule: #c8d1c5;
+  --green: #153e33;
+  --green-mid: #245b4b;
+  --lime: #d9e5b2;
+  --serif: "Songti SC", "STSong", "SimSun", "Noto Serif CJK SC", serif;
+  --sans: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  font: 16px/1.66 var(--sans);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; }
+[hidden] { display: none !important; }
+a { color: var(--green); text-decoration-thickness: 1px; text-underline-offset: .2em; }
+a:hover { color: var(--green-mid); }
+button, input { font: inherit; }
+:focus-visible { outline: 3px solid #ad542e; outline-offset: 4px; }
+.wrap { width: min(1140px, calc(100% - 64px)); margin-inline: auto; }
+.skip { position: absolute; top: -10rem; left: 1rem; background: var(--white); color: var(--green); padding: 8px; z-index: 2; }
+.skip:focus { top: 10px; }
+.header { background: var(--white); border-top: 5px solid var(--green); border-bottom: 1px solid var(--rule); }
+.header .wrap { min-height: 65px; display: flex; justify-content: space-between; align-items: center; gap: 24px; }
+.mark { display: inline-flex; align-items: center; gap: 11px; font: 700 1.44rem/1.1 var(--serif); text-decoration: none; white-space: nowrap; }
+.mark::before { content: ''; display: inline-block; width: 18px; height: 22px; border-left: 2px solid var(--green); border-top: 2px solid var(--green); background: linear-gradient(var(--green),var(--green)) 3px 7px / 12px 1px no-repeat, linear-gradient(var(--green),var(--green)) 3px 13px / 9px 1px no-repeat; }
+.nav { display: flex; gap: 22px; align-items: center; flex-wrap: wrap; }
+.nav a { text-decoration: none; }
+.nav a:hover { text-decoration: underline; }
+
+.hero { background: var(--green); color: var(--white); }
+.hero .wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(290px, 360px); gap: clamp(28px,6vw,88px); align-items: center; padding-block: clamp(38px,6.3vw,80px); }
+.hero h1 { margin: 0; font: 700 clamp(2.35rem,5.5vw,4.65rem)/1.14 var(--serif); letter-spacing: -.047em; }
+.hero p { max-width: 47ch; margin: 15px 0 0; color: #e2ece2; }
+.wayfinder { border-block: 1px solid #799586; padding: 16px 0 6px; }
+.wayfinder h2 { font: 700 1.28rem/1.25 var(--serif); margin: 0 0 8px; color: var(--lime); }
+.wayfinder a { color: var(--white); text-decoration: none; padding: 8px 0; display: block; border-bottom: 1px solid #568071; }
+.wayfinder a:last-child { border-bottom: 0; }
+.wayfinder a:hover { color: var(--lime); text-decoration: underline; }
+
+.index { padding-block: 24px 42px; }
+.index h2, .related h2 { font: 700 1.75rem/1.2 var(--serif); margin: 0; }
+.finder { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(290px, 1fr); align-items: end; gap: 20px; padding-bottom: 18px; border-bottom: 1px solid var(--rule); }
+.finder label { display: block; color: var(--muted); font-size: .9rem; }
+.finder input { width: 100%; padding: 8px 11px; border: 1px solid #7f9087; border-radius: 3px; background: var(--white); color: var(--ink); }
+.filterbar { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin: 15px 0 5px; }
+.filterbar button { padding: 4px 12px; border: 1px solid var(--rule); background: var(--white); border-radius: 99px; color: var(--green); cursor: pointer; }
+.filterbar button:hover { background: #e8eee4; }
+.filterbar button[aria-pressed="true"] { background: var(--green); color: var(--white); border-color: var(--green); }
+.filter-note { color: var(--muted); margin: 0 0 8px; min-height: 1.6em; font-size: .9rem; }
+.cards { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
+.card { border: 1px solid var(--rule); padding: 15px 17px 17px; background: var(--white); min-width: 0; }
+.card .category { margin: 0; color: var(--muted); font-size: .85rem; }
+.card h3 { font: 700 1.28rem/1.35 var(--serif); margin: 6px 0; }
+.card p:last-child { margin: 0; }
+.card h3 a { text-decoration: none; }
+.card h3 a:hover { text-decoration: underline; }
+.callout { padding: 16px 18px; border-left: 4px solid var(--green-mid); background: #eaf0e5; margin-top: 24px; }
+.callout h2, .callout p { margin-top: 0; }
+.callout p:last-child { margin-bottom: 0; }
+
+.crumb { display: flex; flex-wrap: wrap; gap: 9px; color: var(--muted); margin-block: 15px; font-size: .90rem; }
+.article { padding-bottom: 38px; margin: 0 auto; }
+.article-head { border-bottom: 1px solid var(--rule); padding-bottom: 18px; margin-bottom: 20px; }
+.article-head h1 { font: 700 clamp(2rem,4.5vw,3.65rem)/1.18 var(--serif); margin: 0 0 10px; letter-spacing: -.035em; word-break: normal; }
+.intro { font-size: 1.1rem; max-width: 65ch; margin: 6px 0; }
+.byline { font-size: .89rem; color: var(--muted); margin: 10px 0 0; }
+.article-columns { display: grid; grid-template-columns: minmax(0, 740px) minmax(190px, 250px); gap: clamp(20px,4vw,62px); align-items: start; }
+.article h2 { font: 700 1.5rem/1.30 var(--serif); margin-block: 20px 6px; scroll-margin-top: 12px; }
+.article .prose > section:first-child h2 { margin-top: 0; }
+.article p { margin-block: 5px 10px; }
+.article .byline { margin: 9px 0 0; }
+.article .prose { min-width: 0; overflow-wrap: anywhere; }
+.article-columns aside { padding: 12px 14px; background: var(--white); border: 1px solid var(--rule); }
+.article-columns aside h2 { margin-top: 0; font-size: 1.24rem; }
+.article-columns aside a { display: block; margin: 6px 0; }
+.article .sources { border-top: 1px solid var(--rule); margin-top: 23px; }
+.article .sources ol { margin: 8px 0 0; padding: 0 0 0 1.5em; }
+.article .sources li { margin: 5px 0; }
+.related { margin-top: 22px; }
+.related h2 { margin-bottom: 10px; }
+.single { max-width: 760px; }
+.single li { margin: .4em 0; }
+.cost-layout { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 20px; align-items: start; }
+.cost-form, .cost-panel { min-width: 0; }
+.cost-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; min-width: 0; margin: 0 0 10px; padding: 10px 14px 14px; border: 1px solid var(--rule); background: var(--white); }
+.cost-fields legend { padding: 0 5px; color: var(--green); font-weight: 700; }
+.cost-fields label { display: flex; flex-direction: column; justify-content: space-between; gap: 5px; font-size: .92rem; }
+.cost-fields input, .cost-fields select { width: 100%; padding: 7px 8px; border: 1px solid #74857b; border-radius: 2px; background: var(--white); color: var(--ink); font: inherit; }
+.cost-panel { border-top: 4px solid var(--green); background: #eaf0e5; padding: 14px; }
+.cost-panel h2 { margin-top: 0; }
+.cost-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: .9rem; }
+.cost-table :is(th, td) { padding: 6px 4px; border-bottom: 1px solid #b3c2b6; text-align: right; overflow-wrap: anywhere; }
+.cost-table tr > :first-child { text-align: left; }
+.cost-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 14px 10px; }
+.cost-actions button { border: 1px solid var(--green); padding: 5px 10px; color: var(--white); background: var(--green); cursor: pointer; }
+.cost-actions button:disabled { background: var(--paper); color: var(--muted); border-color: var(--rule); cursor: default; }
+.cost-muted { color: var(--muted); font-size: .91rem; }
+.practice-layout { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 24px; align-items: start; }
+.practice-layout h2 { margin-top: 0; }
+.practice-records { display: grid; gap: 8px; list-style: none; margin: 10px 0 0; padding: 0; }
+.practice-records li { border-left: 3px solid var(--green-mid); background: var(--white); padding: 7px 11px; overflow-wrap: anywhere; }
+.practice-panel { background: #eaf0e5; border-top: 4px solid var(--green); padding: 16px; }
+.practice-panel fieldset { margin: 0; padding: 0; min-width: 0; border: 0; }
+.practice-panel legend { font-weight: 700; padding: 0 0 7px; }
+.practice-option { display: flex; gap: 9px; align-items: baseline; border: 1px solid var(--rule); margin: 7px 0; padding: 8px; background: var(--white); cursor: pointer; }
+.practice-option:has(input:checked) { border-color: var(--green); }
+.practice-option input { margin: 0; accent-color: var(--green); }
+.practice-panel button, .practice-actions button { padding: 5px 11px; border: 1px solid var(--green); color: var(--white); background: var(--green); cursor: pointer; }
+.practice-panel summary, .practice-followup summary { cursor: pointer; width: fit-content; }
+.practice-followup { border-top: 1px solid var(--rule); margin-top: 22px; }
+.practice-followup pre { margin: 10px 0; padding: 11px; border: 1px solid var(--rule); background: var(--white); white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
+.practice-actions { display: flex; gap: 9px; flex-wrap: wrap; margin-block: 10px; }
+.article .practice-download { margin-top: 15px; }
+.footer { border-top: 1px solid var(--rule); color: var(--muted); font-size: .91rem; }
+.footer .wrap { padding-block: 17px 25px; display: flex; justify-content: space-between; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+.footer p { margin: 0; }
+
+@media (max-width: 800px) {
+  .hero .wrap { grid-template-columns: 1fr; }
+  .wayfinder { width: min(100%, 520px); }
+  .cards { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .article-columns { grid-template-columns: 1fr; }
+  .article-columns .prose { order: 1; }
+  .cost-layout, .practice-layout { grid-template-columns: 1fr; }
+}
+@media (max-width: 570px) {
+  .wrap { width: calc(100% - 30px); }
+  .header .wrap { gap: 11px; flex-wrap: wrap; padding: 10px 0; min-height: 50px; }
+  .mark { font-size: 1.24rem; }
+  .nav { gap: 12px; }
+  .finder, .cards { grid-template-columns: 1fr; }
+  .finder { gap: 9px; }
+  .hero .wrap { gap: 20px; }
+}
+@media (max-width: 380px) {
+  .cost-fields { grid-template-columns: 1fr; }
+}
+
+</style>
+  <style>
+.usage-workbench {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+.usage-form, .usage-result { min-width: 0; margin-block: 1rem; }
+.usage-form label { display: block; font-weight: 650; margin-block: .75rem .4rem; }
+.usage-form label[hidden], .usage-result [hidden] { display: none; }
+.usage-form select, .usage-form textarea {
+  width: 100%;
+  min-width: 0;
+  padding: .65rem .75rem;
+  color: #202c36;
+  background: #fff;
+  border: 1px solid #a3b0b7;
+  border-radius: .5rem;
+  font: inherit;
+}
+.usage-form textarea { font-family: ui-monospace, Consolas, monospace; resize: vertical; }
+.usage-actions { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: .8rem; }
+.usage-button {
+  border: 1px solid #205344;
+  border-radius: .5rem;
+  background: #205344;
+  color: #fff;
+  padding: .55rem .8rem;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.usage-quiet { color: #205344; background: #fff; }
+.usage-status { white-space: normal; overflow-wrap: anywhere; margin-top: .65rem; }
+.usage-values { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .4rem .8rem; }
+.usage-values dt { margin: 0; }
+.usage-values dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; font-weight: 650; }
+#usage-assumptions { overflow-wrap: anywhere; }
+@media (max-width: 720px) { .usage-workbench { grid-template-columns: minmax(0, 1fr); gap: 0; } }
+
+</style>
+</head>
+<body>
+  <a class="skip" href="#main">跳到正文</a>
+  <header class="header"><div class="wrap"><a class="mark" href="https://claudeu.com/">桌面任务手册</a><nav class="nav" aria-label="站点导航"><a href="https://claudeu.com/tools/">全部工具</a><a href="https://claudeu.com/practice/">实操题</a><a href="https://claudeu.com/about/">关于与来源</a></nav></div></header>
+  <main class="wrap article" id="main">
+    <nav class="crumb" aria-label="当前位置"><a href="https://claudeu.com/tools/">工具</a><span aria-hidden="true">/</span><span>Token 用量口径核对</span></nav>
+    <header class="article-head">
+      <h1>Token 用量口径核对台</h1>
+      <p class="intro">把一条最终响应的 <code>usage</code> 拆成普通输入、缓存读、缓存写和输出。原始 JSON 留在当前页面。</p>
+    </header>
+    <div class="usage-workbench">
+      <form class="callout usage-form" id="usage-form">
+        <label for="usage-format">原生接口</label>
+        <select id="usage-format">
+          <option value="responses">OpenAI Responses</option>
+          <option value="chat">OpenAI Chat Completions</option>
+          <option value="messages">Anthropic Messages</option>
+        </select>
+        <label for="usage-input">用量 JSON</label>
+        <textarea id="usage-input" rows="9" spellcheck="false" maxlength="500000" placeholder="粘贴 usage 对象或包含 usage 的单条最终响应"></textarea>
+        <label id="usage-zero-label" class="usage-checkbox" hidden><input type="checkbox" id="usage-zero"> 已确认该响应中缺省的可选缓存字段为 0</label>
+        <div class="usage-actions">
+          <button class="usage-button" type="submit">核对用量</button>
+          <button class="usage-button usage-quiet" id="usage-example" type="button">载入 9,036 Token 示例</button>
+          <button class="usage-button usage-quiet" id="usage-clear" type="button">清空</button>
+        </div>
+        <p id="usage-status" class="usage-status" role="status" aria-live="polite"></p>
+      </form>
+      <section class="callout usage-result" aria-labelledby="usage-result-title">
+        <h2 id="usage-result-title">标准化结果</h2>
+        <p id="usage-empty">核对后显示可交给账单工具的四项计数。</p>
+        <div id="usage-result" hidden>
+          <dl class="usage-values">
+            <dt>输入总数</dt><dd id="usage-total"></dd>
+            <dt>普通输入</dt><dd id="usage-ordinary"></dd>
+            <dt>缓存读</dt><dd id="usage-read"></dd>
+            <dt>缓存写</dt><dd id="usage-write"></dd>
+            <dt>输出</dt><dd id="usage-output"></dd>
+            <dt>读缓存命中率</dt><dd id="usage-hit"></dd>
+          </dl>
+          <p id="usage-assumptions"></p>
+          <p>计算金额时，以实际账单费率、缓存写入时长和服务商口径为准。</p>
+          <button class="usage-button usage-quiet" id="usage-download" type="button">下载标准化 JSON</button>
+        </div>
+      </section>
+    </div>
+    <div class="prose">
+      <p>离线包附有三份合成样例。如果看到兼容层的 <code>billing_usage</code>，先按<a href="https://claudeu.com/guides/cache-input-token-billing/">缓存计费指南</a>确认转换前后的字段。</p>
+      <p>由 CChello 团队维护。核对本产品的实际扣费时可查阅<a rel="sponsored" href="https://cchello.com/docs?utm_source=claudeu&amp;utm_medium=tool&amp;utm_campaign=usage-normalizer&amp;utm_content=token-billing#billing">CChello 计费说明</a>。</p>
+    </div>
+  </main>
+  <footer class="footer"><div class="wrap"><p>桌面任务手册 · CChello 团队维护</p><p><a href="https://claudeu.com/feed.xml">RSS 订阅</a> · <a href="https://claudeu.com/about/">资料处理说明</a></p></div></footer>
+  <script>
+const formats = new Map([
+  ['responses', { input: 'input_tokens', output: 'output_tokens', details: 'input_tokens_details', optionalCache: false }],
+  ['chat', { input: 'prompt_tokens', output: 'completion_tokens', details: 'prompt_tokens_details', optionalCache: true }],
+  ['messages', { input: 'input_tokens', output: 'output_tokens', details: null, optionalCache: true }],
+]);
+
+function isRecord(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function readCount(value, field) {
+  if (!Number.isSafeInteger(value) || value < 0) {
+    throw new Error(`${field} 应为 JSON 安全范围内的非负整数。`);
+  }
+  return BigInt(value);
+}
+
+function percent(read, total) {
+  if (total === 0n) return null;
+  const scaled = (read * 10000n + total / 2n) / total;
+  return `${scaled / 100n}.${(scaled % 100n).toString().padStart(2, '0')}%`;
+}
+
+function normalizeUsage(report, formatName, { assumeMissingCacheZero = false } = {}) {
+  const format = formats.get(formatName);
+  if (!format) throw new Error('请选择请求的原生接口。');
+  if (!isRecord(report)) throw new Error('请传入单次最终响应或其中的 usage 对象。');
+
+  const usage = Object.hasOwn(report, 'usage') ? report.usage : report;
+  if (!isRecord(usage)) throw new Error('usage 需要是有完整计数的对象。');
+  if (Object.hasOwn(report, 'billing_usage') || Object.hasOwn(usage, 'billing_usage')) {
+    throw new Error('检测到 billing_usage。请先核实转换口径，再取独立的原生 usage。');
+  }
+  if ((formatName === 'chat' && Object.hasOwn(usage, 'input_tokens'))
+      || (formatName !== 'chat' && Object.hasOwn(usage, 'prompt_tokens'))
+      || (formatName === 'messages' && Object.hasOwn(usage, 'input_tokens_details'))
+      || (formatName !== 'messages' && ['cache_read_input_tokens', 'cache_creation_input_tokens']
+          .some(field => Object.hasOwn(usage, field)))) {
+    throw new Error('输入中出现与所选接口不一致的用量字段，请核对来源。');
+  }
+
+  const input = readCount(usage[format.input], format.input);
+  const output = readCount(usage[format.output], format.output);
+  const zeroAssumptions = [];
+
+  function readCache(value, field) {
+    if (value == null) {
+      if (!format.optionalCache || !assumeMissingCacheZero) {
+        throw new Error(`缺少 ${field}，请核对原始字段。`);
+      }
+      zeroAssumptions.push(field);
+      return 0n;
+    }
+    return readCount(value, field);
+  }
+
+  let read;
+  let write;
+  let ordinary;
+  let total;
+  if (format.details) {
+    const details = usage[format.details];
+    if (details != null && !isRecord(details)) {
+      throw new Error(`${format.details} 应为对象。`);
+    }
+    read = readCache(details?.cached_tokens, format.details + '.cached_tokens');
+    write = readCache(details?.cache_write_tokens, format.details + '.cache_write_tokens');
+    total = input;
+    ordinary = total - read - write;
+    if (ordinary < 0n) throw new Error('缓存读写之和大于该响应的输入总数。');
+  } else {
+    read = readCache(usage.cache_read_input_tokens, 'cache_read_input_tokens');
+    write = readCache(usage.cache_creation_input_tokens, 'cache_creation_input_tokens');
+    ordinary = input;
+    total = ordinary + read + write;
+  }
+
+  return {
+    format: formatName,
+    totalInputTokens: total.toString(),
+    ordinaryInputTokens: ordinary.toString(),
+    cacheReadTokens: read.toString(),
+    cacheWriteTokens: write.toString(),
+    outputTokens: output.toString(),
+    cacheReadRate: percent(read, total),
+    zeroAssumptions,
+  };
+}
+
+
+
+const fields = id => document.getElementById('usage-' + id);
+const form = fields('form');
+const format = fields('format');
+const input = fields('input');
+const zero = fields('zero');
+const status = fields('status');
+const examples = {
+  responses: { input_tokens: 9036, input_tokens_details: { cached_tokens: 8960, cache_write_tokens: 0 }, output_tokens: 120 },
+  chat: { prompt_tokens: 9036, prompt_tokens_details: { cached_tokens: 8960 }, completion_tokens: 120 },
+  messages: { input_tokens: 76, cache_read_input_tokens: 8960, cache_creation_input_tokens: 0, output_tokens: 120 },
+};
+let latest = null;
+
+function resetResult() {
+  latest = null;
+  fields('result').hidden = true;
+  fields('empty').hidden = false;
+  status.textContent = '';
+}
+
+function updateFormat() {
+  fields('zero-label').hidden = format.value === 'responses';
+  zero.checked = false;
+  resetResult();
+}
+
+format.addEventListener('change', updateFormat);
+input.addEventListener('input', resetResult);
+zero.addEventListener('change', resetResult);
+
+fields('example').addEventListener('click', () => {
+  input.value = JSON.stringify(examples[format.value], null, 2);
+  zero.checked = format.value === 'chat';
+  resetResult();
+  status.textContent = zero.checked ? '已载入合成示例，缓存写入按零处理。' : '已载入合成示例。';
+});
+
+fields('clear').addEventListener('click', () => {
+  input.value = '';
+  updateFormat();
+  input.focus();
+});
+
+form.addEventListener('submit', event => {
+  event.preventDefault();
+  resetResult();
+  let parsed;
+  try {
+    parsed = JSON.parse(input.value);
+  } catch {
+    status.textContent = '请粘贴完整的 JSON 对象。';
+    return;
+  }
+  try {
+    latest = normalizeUsage(parsed, format.value, { assumeMissingCacheZero: zero.checked });
+  } catch (error) {
+    status.textContent = error.message;
+    return;
+  }
+
+  const values = [
+    ['total', latest.totalInputTokens], ['ordinary', latest.ordinaryInputTokens],
+    ['read', latest.cacheReadTokens], ['write', latest.cacheWriteTokens],
+    ['output', latest.outputTokens], ['hit', latest.cacheReadRate ?? '输入为零'],
+  ];
+  for (const [id, value] of values) fields(id).textContent = value;
+  fields('assumptions').textContent = latest.zeroAssumptions.length
+    ? '已按确认记为 0：' + latest.zeroAssumptions.join('、') : '';
+  fields('result').hidden = false;
+  fields('empty').hidden = true;
+  status.textContent = '核对已完成。';
+});
+
+fields('download').addEventListener('click', () => {
+  if (!latest) return;
+  const file = new Blob([JSON.stringify(latest, null, 2) + '\n'], { type: 'application/json' });
+  const url = URL.createObjectURL(file);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'normalized-token-usage.json';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
+updateFormat();
+
+</script>
+</body>
+</html>

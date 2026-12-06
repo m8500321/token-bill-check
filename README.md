@@ -38,6 +38,10 @@ Token 和单价的顺序均为普通输入、模型输出、缓存读取、缓�
 
 想试一个小团队场景时，可用 [六条合成记录核对项目支出](weekly-cost-review.md)。材料和答案可以单独转给同事。
 
+## 核对原生 API 的 Token 字段
+
+[Token 用量口径核对台](usage-normalizer/)适用于 OpenAI Responses、Chat Completions 和 Anthropic Messages。先从 `usage` 算出普通输入、缓存读写与输出，再用本页工具按实际费率复核账单。提供 [在线版](https://claudeu.com/tools/usage-normalizer/?from=token-bill-github)和[离线样例包](usage-normalizer/usage-normalizer-offline.zip)。
+
 ## English quick start
 
 [Download the offline calculator](https://github.com/m8500321/token-bill-check/releases/latest/download/token-bill-check.html) and open the file in a browser. Enter uncached input, output, cache read, and cache write token counts and USD rates per million tokens. Optionally enter the observed charge to compare it with the computed amount. Calculation stays on the device. The sample inputs are illustrative and rates vary by provider and date. Try the [six-request weekly review](weekly-cost-review.md) for a practice case.
