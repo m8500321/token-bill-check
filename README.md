@@ -36,9 +36,11 @@ Token 和单价的顺序均为普通输入、模型输出、缓存读取、缓�
 
 挑一笔能看到四类 Token 数的请求，使用该请求对应的模型、费率与缓存时长。先按账单原单位填写用量和费率，再输入单次实扣。遇到差额，先检查普通输入是否已经排除缓存 Token、缓存写入是否分时长定价，以及账单是否含税或合并其他费用。默认示例输入实扣 `0.005600` 时，实扣比核算高 `$0.000078`。
 
+想试一个小团队场景时，可用 [六条合成记录核对项目支出](weekly-cost-review.md)。材料和答案可以单独转给同事。
+
 ## English quick start
 
-[Download the offline calculator](https://github.com/m8500321/token-bill-check/releases/latest/download/token-bill-check.html) and open the file in a browser. Enter uncached input, output, cache read, and cache write token counts and USD rates per million tokens. Optionally enter the observed charge to compare it with the computed amount. Calculation stays on the device. The sample inputs are illustrative and rates vary by provider and date.
+[Download the offline calculator](https://github.com/m8500321/token-bill-check/releases/latest/download/token-bill-check.html) and open the file in a browser. Enter uncached input, output, cache read, and cache write token counts and USD rates per million tokens. Optionally enter the observed charge to compare it with the computed amount. Calculation stays on the device. The sample inputs are illustrative and rates vary by provider and date. Try the [six-request weekly review](weekly-cost-review.md) for a practice case.
 
 ## 贡献与许可
 
