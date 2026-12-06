@@ -90,6 +90,11 @@
     #total { display: block; font-size: clamp(1.55rem, 4vw, 2.25rem); font-weight: 700; letter-spacing: -.04em; overflow-wrap: anywhere; }
     #total-hint { min-height: 1.6em; font-size: .81rem; color: #e6efe1; }
     .receipt .formula { border-top: 1px dashed #719589; padding-top: .78rem; margin-top: .82rem; font-size: .82rem; }
+    .observed { border-top: 1px solid #719589; padding-top: .78rem; margin-top: .85rem; }
+    .observed label { display: block; margin-bottom: .35rem; font-size: .84rem; }
+    .observed input { color: var(--ink); }
+    .observed .error { color: #ffd5b5; }
+    #difference { display: block; margin-top: .5rem; font-size: .85rem; overflow-wrap: anywhere; }
     .fine-print { margin-top: 1.05rem; font-size: .78rem; }
     .fine-print a { color: #1d5d44; text-underline-offset: .18em; }
     noscript { display: block; margin-top: 1rem; color: var(--error); }
@@ -127,10 +132,16 @@
           <output id="total">—</output>
           <p id="total-hint"></p>
         </div>
+        <div class="observed">
+          <label for="observed-cost">账单实扣 · USD（可选）</label>
+          <input id="observed-cost" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="0.005522" aria-describedby="observed-error difference">
+          <span class="error" id="observed-error"></span>
+          <output id="difference" aria-live="polite"></output>
+        </div>
         <p class="formula">每项按 Token 数乘每百万 Token 单价，再除以一百万。各项分别向上取整到 0.000001 美元后相加。</p>
       </section>
     </div>
-    <p class="fine-print">默认算例使用 Sonnet 5.5 单价（2026 年 12 月 6 日）；Token 数为示例。核对其他账单时，请填对应模型和时点的费率。<a href="https://cchello.com/pricing" target="_blank" rel="noopener noreferrer">CChello 费率来源</a></p>
+    <p class="fine-print">默认算例使用 Sonnet 5.5 单价（2026 年 12 月 6 日）；Token 数为示例。核对其他账单时，请填对应模型和时点的费率。<a href="https://cchello.com/pricing?utm_source=github&amp;utm_medium=opensource&amp;utm_campaign=token-bill-app" target="_blank" rel="noopener noreferrer">CChello 费率来源</a></p>
     <noscript>打开浏览器的 JavaScript 后即可离线计算。</noscript>
     <template id="row-template">
       <div class="ledger-line">
@@ -165,7 +176,7 @@
       return /^\d+$/.test(trimmed) ? BigInt(trimmed) : null;
     }
 
-    function parseRateMicro(value) {
+    function parseUsdMicro(value) {
       const trimmed = value.trim();
       if (!/^(?:\d+(?:\.\d{0,6})?|\.\d{1,6})$/.test(trimmed)) return null;
       const [whole, fraction = ""] = trimmed.split(".");
@@ -186,6 +197,8 @@
     const rowTemplate = document.getElementById("row-template");
     const total = document.getElementById("total");
     const totalHint = document.getElementById("total-hint");
+    const observed = { input: document.getElementById("observed-cost"), error: document.getElementById("observed-error") };
+    const difference = document.getElementById("difference");
 
     function bindField(row, category, id, name) {
       const label = row.querySelector("." + category + "-label");
@@ -221,7 +234,7 @@
       let hasErrors = false;
       for (const row of rows) {
         const tokens = readField(row.tokens, parseTokens, "请输入非负整数");
-        const rate = readField(row.rate, parseRateMicro, "请输入非负金额，最多 6 位小数");
+        const rate = readField(row.rate, parseUsdMicro, "请输入非负金额，最多 6 位小数");
         if (tokens === null || rate === null) {
           hasErrors = true;
           row.amount.textContent = "—";
@@ -233,9 +246,28 @@
       }
       total.textContent = hasErrors ? "—" : formatUsd(sum);
       totalHint.textContent = hasErrors ? "请先修正标出的输入。" : sum.toLocaleString("en-US") + " micro-USD";
+
+      if (!observed.input.value.trim()) {
+        observed.input.removeAttribute("aria-invalid");
+        observed.error.textContent = "";
+        difference.textContent = "";
+        return;
+      }
+      const actual = readField(observed, parseUsdMicro, "请输入非负金额，最多 6 位小数");
+      difference.textContent = "";
+      if (hasErrors || actual === null) return;
+      const delta = actual - sum;
+      if (delta === 0n) {
+        difference.textContent = "实扣与核算金额一致";
+        return;
+      }
+      difference.textContent = delta > 0n
+        ? "实扣高于核算 " + formatUsd(delta)
+        : "实扣低于核算 " + formatUsd(-delta);
     }
 
     function resetExample() {
+      observed.input.value = "";
       rows.forEach((row, index) => {
         row.tokens.input.value = example[index].tokens;
         row.rate.input.value = example[index].price;
@@ -244,6 +276,7 @@
     }
 
     rowsContainer.addEventListener("input", update);
+    observed.input.addEventListener("input", update);
     document.getElementById("reset").addEventListener("click", resetExample);
     resetExample();
   </script>

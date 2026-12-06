@@ -4,9 +4,9 @@
 
 ## 30 秒运行
 
-1. 下载或解压本目录，双击 [index.html](index.html)，在支持 JavaScript BigInt 的现代浏览器中打开。
+1. [下载离线计算器](https://github.com/m8500321/token-bill-check/releases/latest/download/token-bill-check.html)，双击文件，用现代浏览器打开。
 2. 默认会载入 Sonnet 5.5 的演示数据。把各类 Token 数和每百万 Token 的美元单价改成要核对的值，结果会随输入即时更新。
-3. 在「费用合计」里查看美元金额和整数 micro-USD。点击「恢复算例」可回到默认值。
+3. 在「费用合计」里查看美元金额和整数 micro-USD。可填同一笔请求的账单实扣金额，直接查看两者差额。点击「恢复算例」可回到默认值。
 
 页面可离线使用。计算只在当前浏览器页面内进行，关闭页面后输入即丢弃。
 
@@ -14,7 +14,7 @@
 
 ## 数据与支持范围
 
-- 默认费率取自 CChello 在 2026 年 12 月 6 日公开的 Sonnet 5.5 定价。普通输入、模型输出、缓存读取、缓存写入分别为 1.00、5.00、0.05、1.25 USD / 百万 Token。默认 Token 数用于演示。核对历史账单时，以该笔请求适用的费率为准。[公开费率页面](https://cchello.com/pricing)
+- 默认费率取自 CChello 在 2026 年 12 月 6 日公开的 Sonnet 5.5 定价。普通输入、模型输出、缓存读取、缓存写入分别为 1.00、5.00、0.05、1.25 USD / 百万 Token。默认 Token 数用于演示。核对历史账单时，以该笔请求适用的费率为准。[公开费率页面](https://cchello.com/pricing?utm_source=github&utm_medium=opensource&utm_campaign=token-bill-readme)
 - 一次核对一笔请求。Token 数使用非负整数，美元单价支持最多六位小数。程序以 BigInt 运算，每个分项向上取整到 1 micro-USD，再相加。
 - 适用于使用上述四项、相同计价口径的账单复核。订单级税费、优惠、汇率、固定手续费及其他用量分类需按账单明细另计。实际扣费以服务商用量和账单为准。
 
@@ -31,6 +31,14 @@ Token 和单价的顺序均为普通输入、模型输出、缓存读取、缓�
 | 超过 JavaScript Number 安全整数范围 | 9,007,199,254,740,993 / 0 / 0 / 0，单价为 0.000001 / 0 / 0 / 0 | `$9,007.199255` |
 
 表中逗号便于阅读，输入时使用纯数字。五组算例已在 Chrome 离线模式下运行，分项和合计均与 OpenCC 的整数计费函数对照。
+
+## 核对一笔账单
+
+挑一笔能看到四类 Token 数的请求，使用该请求对应的模型、费率与缓存时长。先按账单原单位填写用量和费率，再输入单次实扣。遇到差额，先检查普通输入是否已经排除缓存 Token、缓存写入是否分时长定价，以及账单是否含税或合并其他费用。默认示例输入实扣 `0.005600` 时，实扣比核算高 `$0.000078`。
+
+## English quick start
+
+[Download the offline calculator](https://github.com/m8500321/token-bill-check/releases/latest/download/token-bill-check.html) and open the file in a browser. Enter uncached input, output, cache read, and cache write token counts and USD rates per million tokens. Optionally enter the observed charge to compare it with the computed amount. Calculation stays on the device. The sample inputs are illustrative and rates vary by provider and date.
 
 ## 贡献与许可
 
