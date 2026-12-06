@@ -8,6 +8,7 @@
 
 - [在线核对台](https://claudeu.com/tools/usage-normalizer/?from=token-bill-github)和[含三份合成样例的离线 ZIP](usage-normalizer-offline.zip)均可直接使用。
 - 离线时下载 [独立 HTML](usage-normalizer-offline.html)，用浏览器打开。页面内置三种格式的合成样例，载入后点击「核对用量」。
+- [含对账 TSV 的离线 HTML](usage-normalizer-ledger-offline.html)可单文件打开，同时导出 JSON 和 TSV。TSV 留有一列填写账单金额或核对说明。
 - 如需复测逻辑，在此目录执行 `node --test usage-core.test.mjs`。 [计算源码](usage-core.mjs)
 
 | 来源 | 处理方式 |
