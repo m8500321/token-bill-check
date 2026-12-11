@@ -1,10 +1,14 @@
-# 按量账单核对器
+# 按量账单核对器 · Token Bill Check
 
-用一笔模型请求的四类 Token 数和单价，核对普通输入、模型输出、缓存读取与缓存写入的分项金额。项目由 CChello contributors 独立维护，是第三方开源工具。Claude 和 Sonnet 是 Anthropic 的产品及模型名称，在这里用于标注示例费率。
+[![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)](LICENSE)
+[![Live Calculator](https://img.shields.io/badge/GitHub%20Pages-在线计算器-orange.svg)](https://m8500321.github.io/token-bill-check/)
+[![Offline HTML](https://img.shields.io/badge/Offline-Single%20HTML-green.svg)](https://github.com/m8500321/token-bill-check/releases/latest/download/token-bill-check.html)
+
+用一笔模型请求的四类 Token 数和单价，核对普通输入、模型输出、缓存读取与缓存写入的分项金额。项目由 [CChello](https://cchello.com/?utm_source=github&utm_medium=oss&utm_campaign=token_bill_check) contributors 独立维护，是第三方开源工具。Claude 和 Sonnet 是 Anthropic 的产品及模型名称，在这里用于标注示例费率。
 
 ## 30 秒运行
 
-1. [下载离线计算器](https://github.com/m8500321/token-bill-check/releases/latest/download/token-bill-check.html)，双击文件，用现代浏览器打开。
+1. 直接打开 **[在线计算器（GitHub Pages）](https://m8500321.github.io/token-bill-check/)**，或 [下载离线计算器](https://github.com/m8500321/token-bill-check/releases/latest/download/token-bill-check.html) 双击用现代浏览器打开。
 2. 默认会载入 Sonnet 5.5 的演示数据。把各类 Token 数和每百万 Token 的美元单价改成要核对的值，结果会随输入即时更新。
 3. 在「费用合计」里查看美元金额和整数 micro-USD。可填同一笔请求的账单实扣金额，直接查看两者差额。点击「恢复算例」可回到默认值。
 
@@ -48,8 +52,13 @@ Token 和单价的顺序均为普通输入、模型输出、缓存读取、缓�
 
 [Download the offline calculator](https://github.com/m8500321/token-bill-check/releases/latest/download/token-bill-check.html) and open the file in a browser. Enter uncached input, output, cache read, and cache write token counts and USD rates per million tokens. Optionally enter the observed charge to compare it with the computed amount. Calculation stays on the device. The sample inputs are illustrative and rates vary by provider and date. Try the [six-request weekly review](weekly-cost-review.md) for a practice case.
 
-## 贡献与许可
+## 配套开源工具与贡献许可
+
+配套 MIT 开源工具：
+- [`claude-desktop-cn-toolkit`](https://github.com/m8500321/claude-desktop-cn-toolkit)：Claude 桌面版中文只读环境体检与封号/KYC 诊断台
+- [`claude-cowork-cn-workflows`](https://github.com/m8500321/claude-cowork-cn-workflows)：8 套 Claude 桌面版 Cowork 中文工作流模板与 Agent Skills
+- [`delivery-evidence-check`](https://github.com/m8500321/delivery-evidence-check)：离线交付核对台（周报、需求与实验记录溯源）
 
 报告计算问题时，请提供浏览器版本、四项用量与费率、预期值及实际显示值；可以使用合成数据复现。改动计算逻辑时，请复核上面的五组算例和非法输入提示，保留双击即可使用的单文件入口。
 
-© 2026 CChello contributors。[MIT 许可证](LICENSE)
+© 2026 [CChello](https://cchello.com/?utm_source=github&utm_medium=oss&utm_campaign=token_bill_check) contributors。[MIT 许可证](LICENSE)
